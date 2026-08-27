@@ -1,0 +1,19 @@
+{
+  "name": "Studio Assistant — Songwriting & Production Console",
+  "short_name": "Studio",
+  "description": "Capture lyric and arrangement decisions, check them against evidence-based patterns, and generate Suno or Udio prompts.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#12121a",
+  "theme_color": "#12121a",
+  "categories": ["music", "productivity", "utilities"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

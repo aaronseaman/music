@@ -1,0 +1,1287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="A songwriting and production console: capture lyric and arrangement decisions, check them against evidence-based patterns, and generate Suno or Udio prompts.">
+<meta name="theme-color" content="#12121a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Studio">
+<title>Studio Assistant — Songwriting &amp; Production Console</title>
+<style>
+/* ============================================================
+   TOKENS
+   ============================================================ */
+:root{
+  --bg:#12121a;
+  --slate:#1e1e2a;
+  --slate-2:#25253400;
+  --teal:#00c8ff;
+  --gold:#f0a500;
+  --purple:#7c3aed;
+  --text:#f0f0f0;
+  --muted:#a0a0b0;
+  --line:rgba(255,255,255,.08);
+  --line-strong:rgba(255,255,255,.16);
+  --glass:rgba(30,30,42,.55);
+  --glass-2:rgba(30,30,42,.35);
+  --red:#ff5470;
+  --green:#3ddc97;
+  --r:14px;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:var(--sans);
+  background:var(--bg);
+  color:var(--text);
+  font-size:15px;
+  line-height:1.5;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(900px 500px at 12% -8%, rgba(124,58,237,.20), transparent 60%),
+    radial-gradient(800px 480px at 92% 4%, rgba(0,200,255,.14), transparent 62%),
+    radial-gradient(700px 600px at 50% 108%, rgba(240,165,0,.08), transparent 60%);
+}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--teal)}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#2c2c3c;border-radius:8px;border:2px solid var(--bg)}
+::-webkit-scrollbar-track{background:transparent}
+
+/* ============================================================
+   PRIMITIVES
+   ============================================================ */
+.wrap{max-width:1560px;margin:0 auto;padding:0 20px 80px}
+.eyebrow{
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.18em;text-transform:uppercase;
+  color:var(--muted);
+}
+.card{
+  background:var(--glass);
+  border:1px solid var(--line);
+  border-radius:var(--r);
+  backdrop-filter:blur(14px);
+  -webkit-backdrop-filter:blur(14px);
+  box-shadow:0 18px 44px rgba(0,0,0,.34);
+  overflow:hidden;
+}
+.card > .head{
+  display:flex;align-items:center;gap:12px;
+  padding:14px 18px;
+  border-bottom:1px solid var(--line);
+  cursor:pointer;user-select:none;
+  background:linear-gradient(180deg,rgba(255,255,255,.035),transparent);
+}
+.card > .head:hover{background:linear-gradient(180deg,rgba(255,255,255,.06),transparent)}
+.card > .head h2{margin:0;font-size:14px;font-weight:650;letter-spacing:.02em;flex:1}
+.card > .head .sub{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.14em;text-transform:uppercase}
+.card > .body{padding:18px}
+.card.collapsed > .body{display:none}
+.chev{transition:transform .18s ease;color:var(--muted);flex:none}
+.card.collapsed .chev{transform:rotate(-90deg)}
+.dot{width:8px;height:8px;border-radius:50%;flex:none}
+.dot.teal{background:var(--teal);box-shadow:0 0 10px rgba(0,200,255,.8)}
+.dot.gold{background:var(--gold);box-shadow:0 0 10px rgba(240,165,0,.8)}
+.dot.purple{background:var(--purple);box-shadow:0 0 10px rgba(124,58,237,.9)}
+
+.btn{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:8px 13px;border-radius:9px;cursor:pointer;
+  background:rgba(255,255,255,.045);
+  border:1px solid var(--line-strong);
+  color:var(--text);font-size:13px;font-weight:520;
+  transition:background .15s,border-color .15s,transform .08s;
+  white-space:nowrap;
+}
+.btn:hover{background:rgba(255,255,255,.1)}
+.btn:active{transform:translateY(1px)}
+.btn.primary{background:rgba(0,200,255,.14);border-color:rgba(0,200,255,.45);color:#c9f2ff}
+.btn.primary:hover{background:rgba(0,200,255,.24)}
+.btn.danger:hover{background:rgba(255,84,112,.18);border-color:rgba(255,84,112,.5)}
+.btn svg{width:14px;height:14px;flex:none}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px;border-radius:6px}
+
+/* ============================================================
+   HEADER
+   ============================================================ */
+header.top{
+  position:sticky;top:0;z-index:60;
+  background:rgba(18,18,26,.82);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  border-bottom:1px solid var(--line);
+}
+.top-in{
+  max-width:1560px;margin:0 auto;padding:12px 20px;
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+}
+.brand{display:flex;align-items:center;gap:11px;flex:none}
+.brand .mark{
+  width:34px;height:34px;border-radius:9px;flex:none;
+  background:linear-gradient(140deg,var(--purple),var(--teal));
+  display:grid;place-items:center;box-shadow:0 6px 18px rgba(124,58,237,.4);
+}
+.brand .mark svg{width:18px;height:18px;color:#fff}
+.brand h1{margin:0;font-size:15px;font-weight:680;letter-spacing:.01em;line-height:1.15}
+.brand .eyebrow{display:block;margin-top:1px}
+.title-input{
+  flex:1;min-width:200px;
+  background:transparent;border:none;border-bottom:1px solid var(--line);
+  padding:6px 2px;font-size:16px;font-weight:600;letter-spacing:.01em;
+}
+.title-input:focus{outline:none;border-bottom-color:var(--teal)}
+.title-input::placeholder{color:#5a5a6e}
+.top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.saved-at{font-family:var(--mono);font-size:10.5px;color:var(--muted);letter-spacing:.08em;min-width:104px}
+
+/* ============================================================
+   SIGNATURE: EVIDENCE CONSOLE METER
+   ============================================================ */
+.meter{
+  display:flex;align-items:center;gap:12px;
+  padding:7px 12px;border-radius:11px;
+  border:1px solid var(--line-strong);
+  background:rgba(0,0,0,.3);
+  cursor:default;position:relative;
+}
+.meter .segs{display:flex;gap:3px;align-items:flex-end;height:22px}
+.meter .seg{
+  width:6px;border-radius:2px;background:rgba(255,255,255,.09);
+  transition:background .3s ease,box-shadow .3s ease,height .3s ease;
+}
+.meter .seg.on{background:var(--green);box-shadow:0 0 8px rgba(61,220,151,.65)}
+.meter[data-level="low"] .seg.on{background:var(--red);box-shadow:0 0 8px rgba(255,84,112,.6)}
+.meter[data-level="mid"] .seg.on{background:var(--gold);box-shadow:0 0 8px rgba(240,165,0,.6)}
+.meter .read{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--muted);white-space:nowrap}
+.meter .read b{color:var(--text);font-size:13px;letter-spacing:.06em}
+.meter-pop{
+  position:absolute;top:calc(100% + 10px);right:0;width:min(420px,88vw);
+  background:rgba(22,22,32,.97);border:1px solid var(--line-strong);border-radius:12px;
+  padding:14px;box-shadow:0 24px 60px rgba(0,0,0,.6);
+  opacity:0;visibility:hidden;transform:translateY(-5px);transition:.16s;z-index:70;
+  max-height:min(70vh,540px);overflow:auto;
+}
+.meter:hover .meter-pop,.meter:focus-within .meter-pop{opacity:1;visibility:visible;transform:none}
+.meter-pop h4{margin:0 0 8px;font-size:12px;letter-spacing:.02em}
+.meter-pop .note{font-size:12px;color:var(--muted);margin:0 0 12px;line-height:1.45}
+.crit{display:flex;gap:9px;padding:7px 0;border-top:1px solid var(--line)}
+.crit .ic{width:15px;height:15px;flex:none;margin-top:2px}
+.crit.met .ic{color:var(--green)}
+.crit.unmet .ic{color:#5f5f72}
+.crit .n{font-size:12.5px;font-weight:560;margin:0}
+.crit .w{font-size:11.5px;color:var(--muted);margin:2px 0 0;line-height:1.4}
+.crit.unmet .n{color:var(--muted)}
+
+/* ============================================================
+   LAYOUT
+   ============================================================ */
+.metabar{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+  gap:14px;margin:20px 0 18px;
+}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:18px}
+@media(max-width:1080px){.grid{grid-template-columns:1fr}}
+
+/* ============================================================
+   FIELDS
+   ============================================================ */
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:15px}
+.f{display:flex;flex-direction:column;gap:6px;min-width:0}
+.f.wide{grid-column:1/-1}
+.f > .lbl{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+input[type=text],input[type=number],input[type=date],select,textarea{
+  width:100%;background:rgba(0,0,0,.28);
+  border:1px solid var(--line);border-radius:9px;
+  padding:9px 11px;font-size:13.5px;color:var(--text);
+  transition:border-color .15s,background .15s;
+}
+input:hover,select:hover,textarea:hover{border-color:var(--line-strong)}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal);background:rgba(0,200,255,.05)}
+textarea{resize:vertical;min-height:74px;line-height:1.55}
+textarea.tall{min-height:190px;font-family:var(--mono);font-size:13px}
+select{appearance:none;cursor:pointer;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23a0a0b0' stroke-width='2.5' stroke-linecap='round'><path d='M6 9l6 6 6-6'/></svg>");
+  background-repeat:no-repeat;background-position:right 9px center;background-size:15px;padding-right:32px}
+select option{background:#1a1a26}
+
+/* chips (multi-select) */
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{
+  padding:5px 10px;border-radius:20px;font-size:12px;cursor:pointer;
+  border:1px solid var(--line);background:rgba(0,0,0,.22);color:var(--muted);
+  transition:.14s;
+}
+.chip:hover{border-color:var(--line-strong);color:var(--text)}
+.chip[aria-pressed="true"]{background:rgba(0,200,255,.16);border-color:rgba(0,200,255,.5);color:#cdf3ff}
+.chips.gold .chip[aria-pressed="true"]{background:rgba(240,165,0,.16);border-color:rgba(240,165,0,.5);color:#ffe0a3}
+
+/* switch */
+.sw{display:flex;align-items:center;gap:9px;cursor:pointer;padding:2px 0}
+.sw input{position:absolute;opacity:0;width:0;height:0}
+.sw .track{width:38px;height:21px;border-radius:20px;background:rgba(255,255,255,.1);border:1px solid var(--line-strong);position:relative;transition:.18s;flex:none}
+.sw .track::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#8b8b9e;transition:.18s}
+.sw input:checked + .track{background:rgba(0,200,255,.3);border-color:rgba(0,200,255,.6)}
+.sw input:checked + .track::after{transform:translateX(17px);background:var(--teal)}
+.sw input:focus-visible + .track{outline:2px solid var(--teal);outline-offset:2px}
+.sw .t{font-size:12.5px;color:var(--muted)}
+.sw input:checked ~ .t{color:var(--text)}
+
+/* range */
+.rangewrap{display:flex;align-items:center;gap:11px}
+input[type=range]{
+  -webkit-appearance:none;appearance:none;flex:1;height:4px;border-radius:4px;
+  background:linear-gradient(90deg,var(--purple),var(--teal));outline:none;padding:0;border:none;
+}
+input[type=range]::-webkit-slider-thumb{
+  -webkit-appearance:none;width:16px;height:16px;border-radius:50%;
+  background:#fff;cursor:pointer;box-shadow:0 0 0 4px rgba(0,200,255,.2)}
+input[type=range]::-moz-range-thumb{width:16px;height:16px;border:none;border-radius:50%;background:#fff;cursor:pointer}
+.rangeval{font-family:var(--mono);font-size:11px;color:var(--muted);min-width:74px;text-align:right}
+.rangeends{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:#6c6c80;letter-spacing:.1em;text-transform:uppercase}
+
+/* tooltip */
+.tip{position:relative;display:inline-flex;flex:none}
+.tip .q{
+  width:14px;height:14px;border-radius:50%;display:grid;place-items:center;
+  border:1px solid var(--line-strong);color:var(--muted);
+  font-size:9px;font-weight:700;cursor:help;background:rgba(255,255,255,.04);
+}
+.tip:hover .q,.tip:focus .q{color:var(--teal);border-color:var(--teal)}
+.tip .bubble{
+  position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-42%) translateY(-4px);
+  width:250px;padding:9px 11px;border-radius:9px;z-index:80;
+  background:rgba(14,14,22,.98);border:1px solid var(--line-strong);
+  font-size:11.5px;line-height:1.5;color:#d6d6e2;font-weight:400;text-transform:none;letter-spacing:normal;
+  box-shadow:0 16px 40px rgba(0,0,0,.6);
+  opacity:0;visibility:hidden;transition:.15s;pointer-events:none;
+}
+.tip:hover .bubble,.tip:focus .bubble,.tip:focus-within .bubble{opacity:1;visibility:visible;transform:translateX(-42%)}
+
+/* ============================================================
+   STRUCTURE STRIP
+   ============================================================ */
+.struct{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}
+.blk{
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  padding:6px 10px;border-radius:7px;border:1px solid var(--line);
+  background:rgba(255,255,255,.04);color:var(--muted);
+}
+.blk.v{border-color:rgba(0,200,255,.35);color:#a8e6ff;background:rgba(0,200,255,.08)}
+.blk.c{border-color:rgba(240,165,0,.4);color:#ffdd9e;background:rgba(240,165,0,.1)}
+.blk.b{border-color:rgba(124,58,237,.5);color:#d3bcff;background:rgba(124,58,237,.14)}
+
+/* ============================================================
+   PROMPT
+   ============================================================ */
+.tabs{display:flex;gap:6px;background:rgba(0,0,0,.3);padding:4px;border-radius:10px;border:1px solid var(--line)}
+.tab{
+  padding:7px 14px;border-radius:7px;font-size:12.5px;font-weight:560;cursor:pointer;
+  background:transparent;border:none;color:var(--muted);transition:.15s;
+}
+.tab:hover{color:var(--text)}
+.tab[aria-selected="true"]{background:rgba(124,58,237,.28);color:#e2d5ff;box-shadow:inset 0 0 0 1px rgba(124,58,237,.5)}
+pre.prompt{
+  margin:0;padding:16px;border-radius:11px;
+  background:rgba(0,0,0,.42);border:1px solid var(--line);
+  font-family:var(--mono);font-size:12.5px;line-height:1.65;color:#d8d8e6;
+  white-space:pre-wrap;word-break:break-word;max-height:460px;overflow:auto;
+}
+pre.prompt .k{color:var(--teal)}
+.rowend{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
+.hint{font-size:11.5px;color:var(--muted);margin:10px 0 0;line-height:1.5}
+
+/* ============================================================
+   TOOLKIT DRAWER
+   ============================================================ */
+.scrim{position:fixed;inset:0;background:rgba(6,6,12,.6);backdrop-filter:blur(3px);z-index:90;opacity:0;visibility:hidden;transition:.2s}
+.scrim.open{opacity:1;visibility:visible}
+.drawer{
+  position:fixed;top:0;right:0;height:100%;width:min(500px,94vw);z-index:100;
+  background:rgba(20,20,30,.97);border-left:1px solid var(--line-strong);
+  backdrop-filter:blur(20px);transform:translateX(100%);transition:transform .26s cubic-bezier(.4,0,.2,1);
+  display:flex;flex-direction:column;
+}
+.drawer.open{transform:none}
+.drawer .dhead{display:flex;align-items:center;gap:12px;padding:16px 18px;border-bottom:1px solid var(--line)}
+.drawer .dhead h2{margin:0;font-size:14px;flex:1}
+.drawer .dbody{overflow:auto;padding:16px 18px 40px;display:flex;flex-direction:column;gap:14px}
+.kit{border:1px solid var(--line);border-radius:11px;overflow:hidden;background:rgba(0,0,0,.2)}
+.kit > h3{
+  margin:0;padding:11px 14px;font-size:12px;font-weight:620;letter-spacing:.04em;
+  display:flex;align-items:center;gap:9px;cursor:pointer;background:rgba(255,255,255,.03);
+}
+.kit > h3 .chev{margin-left:auto;width:13px;height:13px}
+.kit > div{padding:12px 14px;border-top:1px solid var(--line)}
+.kit.collapsed > div{display:none}
+table.ref{width:100%;border-collapse:collapse;font-size:12.5px}
+table.ref th{
+  text-align:left;font-family:var(--mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--muted);font-weight:600;padding:0 8px 7px 0;border-bottom:1px solid var(--line)}
+table.ref td{padding:7px 8px 7px 0;border-bottom:1px solid rgba(255,255,255,.045);vertical-align:top}
+table.ref tr:last-child td{border-bottom:none}
+table.ref td.mono{font-family:var(--mono);font-size:12px;color:var(--teal);white-space:nowrap}
+table.ref td.dim{color:var(--muted)}
+.chk{display:flex;gap:9px;align-items:flex-start;padding:6px 0;cursor:pointer;font-size:12.5px;line-height:1.45}
+.chk input{position:absolute;opacity:0;width:0;height:0}
+.chk .box{
+  width:16px;height:16px;border-radius:5px;border:1px solid var(--line-strong);flex:none;margin-top:2px;
+  display:grid;place-items:center;transition:.14s;background:rgba(0,0,0,.3)}
+.chk .box svg{width:11px;height:11px;opacity:0;color:#0b0b12;stroke-width:3.5}
+.chk input:checked + .box{background:var(--green);border-color:var(--green)}
+.chk input:checked + .box svg{opacity:1}
+.chk input:checked ~ span{color:var(--muted);text-decoration:line-through;text-decoration-color:rgba(255,255,255,.25)}
+.chk input:focus-visible + .box{outline:2px solid var(--teal);outline-offset:2px}
+
+/* ============================================================
+   TOAST + MISC
+   ============================================================ */
+#toasts{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{
+  padding:10px 16px;border-radius:10px;font-size:13px;
+  background:rgba(24,24,36,.97);border:1px solid var(--line-strong);
+  box-shadow:0 14px 36px rgba(0,0,0,.55);animation:rise .22s ease;
+}
+.toast.ok{border-color:rgba(61,220,151,.5)}
+.toast.warn{border-color:rgba(255,84,112,.5)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.warnbox{
+  margin-top:12px;padding:10px 12px;border-radius:9px;font-size:12px;line-height:1.5;
+  background:rgba(240,165,0,.09);border:1px solid rgba(240,165,0,.35);color:#ffdfa8;
+}
+footer.foot{margin-top:26px;font-size:11.5px;color:#6c6c80;line-height:1.6;max-width:900px}
+/* ============================================================
+   INSTALL BANNER
+   ============================================================ */
+#a2hs{
+  position:fixed;left:12px;right:12px;z-index:150;
+  bottom:calc(12px + env(safe-area-inset-bottom));
+  display:none;gap:12px;align-items:flex-start;
+  padding:13px 14px;border-radius:14px;
+  background:rgba(24,24,36,.97);border:1px solid var(--line-strong);
+  backdrop-filter:blur(16px);box-shadow:0 20px 50px rgba(0,0,0,.6);
+  max-width:520px;margin:0 auto;
+}
+#a2hs.show{display:flex;animation:rise .24s ease}
+#a2hs .ico{width:34px;height:34px;border-radius:9px;flex:none;
+  background:linear-gradient(140deg,var(--purple),var(--teal));display:grid;place-items:center}
+#a2hs .ico svg{width:17px;height:17px;color:#fff}
+#a2hs p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
+#a2hs p b{color:var(--text);font-weight:600;display:block;font-size:13px;margin-bottom:2px}
+#a2hs .acts{display:flex;gap:7px;margin-top:9px;flex-wrap:wrap}
+.shareglyph{display:inline-flex;vertical-align:-3px;width:14px;height:14px;color:var(--teal)}
+
+/* ============================================================
+   MOBILE + INSTALLED (STANDALONE)
+   ============================================================ */
+.top-in{padding-top:calc(12px + env(safe-area-inset-top))}
+.wrap{padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.drawer .dhead{padding-top:calc(16px + env(safe-area-inset-top))}
+.drawer .dbody{padding-bottom:calc(40px + env(safe-area-inset-bottom))}
+
+@media(max-width:760px){
+  .top-in{gap:10px;padding-left:14px;padding-right:14px}
+  .brand h1{font-size:14px}
+  .top-actions{margin-left:auto;order:2}
+  .saved-at{display:none}
+  .title-input{order:3;flex:1 0 100%;font-size:16px}
+  .meter{order:4;flex:1 0 100%;justify-content:space-between}
+  .meter-pop{left:0;right:0;width:auto}
+  .wrap{padding-left:14px;padding-right:14px}
+  .fields{grid-template-columns:1fr}
+  .metabar{grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  /* 16px stops iOS Safari zooming the page on focus */
+  input[type=text],input[type=number],input[type=date],select,textarea{font-size:16px}
+  pre.prompt{font-size:12px;max-height:340px}
+  .card > .body{padding:15px}
+  .tip .bubble{width:min(250px,72vw)}
+  .btn{padding:9px 13px}
+}
+@media(max-width:420px){
+  .brand .eyebrow{display:none}
+  .metabar{grid-template-columns:1fr}
+}
+@media (display-mode:standalone){
+  /* no browser chrome to scroll away, so the sticky header can sit tighter */
+  header.top{box-shadow:0 1px 0 rgba(255,255,255,.05)}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="top-in">
+    <div class="brand">
+      <div class="mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+      <div>
+        <h1>Studio Assistant</h1>
+        <span class="eyebrow">Songwriting &amp; production console</span>
+      </div>
+    </div>
+
+    <input class="title-input" id="projTitle" data-g="meta" data-k="title" placeholder="Untitled song" aria-label="Project title">
+
+    <div class="meter" id="meter" tabindex="0" data-level="low" aria-label="Evidence alignment">
+      <div class="segs" id="meterSegs"></div>
+      <div class="read"><b id="meterScore">0/12</b><br>Evidence aligned</div>
+      <div class="meter-pop">
+        <h4>Evidence alignment</h4>
+        <p class="note">These are patterns that show up often in songs that travel — tendencies, not rules. A low score doesn't mean the song is bad, and a full score doesn't promise anything.</p>
+        <div id="critList"></div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <span class="saved-at" id="savedAt">Not saved yet</span>
+      <button class="btn" id="btnSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>Save</button>
+      <button class="btn" id="btnToolkit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>Toolkit</button>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- PROJECT METADATA -->
+  <section class="metabar" id="metaBar"></section>
+
+  <!-- MAIN GRID -->
+  <div class="grid">
+
+    <div class="stack">
+      <section class="card" id="cardLyrics">
+        <div class="head" data-toggle><span class="dot teal"></span><h2>Lyrics</h2><span class="sub">Story &amp; voice</span>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></div>
+        <div class="body">
+          <div class="fields" id="lyricFields"></div>
+          <div style="margin-top:16px">
+            <div class="lbl" style="display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin-bottom:7px">Section map</div>
+            <div class="struct" id="structViz"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="stack">
+      <section class="card" id="cardStyle">
+        <div class="head" data-toggle><span class="dot gold"></span><h2>Style &amp; production</h2><span class="sub">Sound &amp; arrangement</span>
+          <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></div>
+        <div class="body">
+          <div class="fields" id="styleFields"></div>
+          <div id="lfWarn"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- PROMPT GENERATOR -->
+  <section class="card" id="cardPrompt" style="margin-top:18px">
+    <div class="head" data-toggle><span class="dot purple"></span><h2>AI prompt</h2><span class="sub">Built from your fields</span>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></div>
+    <div class="body">
+      <div class="rowend" style="margin:0 0 14px">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-engine="suno" aria-selected="true">Suno AI v5.5</button>
+          <button class="tab" role="tab" data-engine="udio" aria-selected="false">Udio 1.5</button>
+        </div>
+        <label class="sw" style="margin-left:auto" title="Paste the full lyric draft into the prompt">
+          <input type="checkbox" id="incLyrics"><span class="track"></span><span class="t">Include full lyrics</span>
+        </label>
+      </div>
+      <pre class="prompt" id="promptOut">Fill in a few fields and the prompt writes itself.</pre>
+      <div class="rowend">
+        <button class="btn primary" id="btnCopy"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>Copy prompt</button>
+        <button class="btn" id="btnTxt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>Download .txt</button>
+        <span class="hint" style="margin:0" id="promptMeta"></span>
+      </div>
+      <p class="hint">Production notes are appended from the criteria you've satisfied, so the generator hears the same brief you wrote.</p>
+    </div>
+  </section>
+
+  <!-- SESSION -->
+  <section class="card" style="margin-top:18px">
+    <div class="head" data-toggle><span class="dot teal"></span><h2>Session notes</h2><span class="sub">Scratchpad &amp; file</span>
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></div>
+    <div class="body">
+      <textarea data-g="meta" data-k="notes" placeholder="Takes, gear, mix decisions, things to fix tomorrow…" style="min-height:110px"></textarea>
+      <div class="rowend">
+        <button class="btn" id="btnExport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M7 10l5 5 5-5M12 15V3"/></svg>Export project (.json)</button>
+        <button class="btn" id="btnImport"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5M12 3v12"/></svg>Import project</button>
+        <input type="file" id="fileIn" accept="application/json,.json" hidden>
+        <button class="btn danger" id="btnReset" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>Clear project</button>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    Everything here is a tendency drawn from music cognition, hit analysis, and production practice — useful for weighing options, not for predicting outcomes. Emotional readings of key and mode are conventions of Western popular music and don't travel unchanged across traditions. Work saves to this browser only; export a .json to keep a copy.
+  </footer>
+</div>
+
+<!-- TOOLKIT DRAWER -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Production toolkit">
+  <div class="dhead">
+    <span class="dot gold"></span>
+    <h2>Production toolkit</h2>
+    <button class="btn" id="btnCloseDrawer">Close</button>
+  </div>
+  <div class="dbody" id="drawerBody"></div>
+</aside>
+
+<div id="a2hs" role="dialog" aria-label="Install this app">
+  <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></div>
+  <div style="flex:1">
+    <p><b>Keep this on your home screen</b><span id="a2hsText"></span></p>
+    <div class="acts">
+      <button class="btn primary" id="a2hsInstall" hidden>Install</button>
+      <button class="btn" id="a2hsClose">Not now</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ============================================================
+   0. HELPERS
+   ============================================================ */
+const $  = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const lc = s => String(s || "").toLowerCase();
+const debounce = (fn, ms) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), ms); }; };
+
+function toast(msg, kind = "ok") {
+  const el = document.createElement("div");
+  el.className = "toast " + kind;
+  el.textContent = msg;
+  $("#toasts").appendChild(el);
+  setTimeout(() => { el.style.opacity = "0"; el.style.transition = "opacity .3s"; }, 2100);
+  setTimeout(() => el.remove(), 2500);
+}
+
+/* ============================================================
+   1. REFERENCE DATA
+   ============================================================ */
+const KEYS = ["C Major","G Major","D Major","A Major","E Major","B Major","F# Major","Db Major","Ab Major","Eb Major","Bb Major","F Major",
+              "A Minor","E Minor","B Minor","F# Minor","C# Minor","G# Minor","Eb Minor","Bb Minor","F Minor","C Minor","G Minor","D Minor"];
+
+const PROGRESSIONS = [
+  ["I–V–vi–IV", "The four-chord pop axis. Resolves easily, reads as open and hopeful."],
+  ["I–IV–V", "Blues, rock and country backbone. Direct, declarative, no ambiguity."],
+  ["vi–IV–I–V", "Same chords as the axis, minor-first. Reads wistful before it lifts."],
+  ["I–vi–IV–V", "Doo-wop turnaround. Nostalgic by association more than by theory."],
+  ["i–VI–III–VII", "Natural-minor loop. Broody and cyclical; common in modern minor pop."],
+  ["ii–V–I", "Jazz cadence. Strong pull home; good for a payoff you've delayed."],
+  ["I–iii–IV–V", "Softer lift than the axis — the iii blurs the step up."],
+  ["i–VII–VI–VII", "Andalusian feel without full descent. Suspended, driving."]
+];
+
+const BPM_CHART = [
+  ["Ballad / soul", "60–80"], ["Hip-hop", "80–100"], ["R&B", "85–105"],
+  ["Pop", "100–125"], ["Country", "95–125"], ["Rock", "110–140"],
+  ["Indie / alt", "105–135"], ["House / dance", "120–130"],
+  ["Techno", "125–140"], ["Drum &amp; bass", "165–175"], ["Metal", "140–200"]
+];
+
+const KEY_EMOTION = [
+  ["C Major", "Plain, open, unshaded — nothing hiding"],
+  ["G Major", "Warm and pastoral; sits well for most singers"],
+  ["D Major", "Bright, triumphant, guitar-friendly"],
+  ["E Major", "Ringing and anthemic on guitar"],
+  ["F Major", "Calm, rounded, slightly formal"],
+  ["Bb Major", "Rich and horn-forward; common in soul"],
+  ["A Minor", "Neutral sadness — the default melancholy"],
+  ["E Minor", "Aching but sturdy; the guitar's minor home"],
+  ["D Minor", "Heavy, ceremonial, grieving"],
+  ["B Minor", "Restless, unsettled, keeps moving"],
+  ["F# Minor", "Tense and modern; frequent in dark pop"],
+  ["C Minor", "Dramatic and weighted; big-room minor"]
+];
+
+const LYRIC_CHECKS = [
+  "Title appears in the chorus",
+  "Each verse moves the story forward",
+  "The emotional arc is legible on one listen",
+  "Rhyme scheme is consistent (or breaks on purpose)",
+  "Every line earns its place",
+  "The opening line makes someone stay",
+  "The bridge says something the verses couldn't",
+  "Concrete images outnumber abstractions"
+];
+
+const PROD_CHECKS = [
+  "Hook lands inside the first 15–30 seconds",
+  "Identifiable in 2–3 seconds — a sonic fingerprint",
+  "Dynamic arc has real tension and release",
+  "Vocal sits forward in the mix",
+  "More than one hook (vocal, instrumental, production)",
+  "Repeats vary — nothing is copy-pasted",
+  "Low end is felt but level-safe",
+  "One element is unexpected and still makes sense"
+];
+
+const STRUCT_MAP = {
+  "VCVCBC": [["Verse","v"],["Chorus","c"],["Verse","v"],["Chorus","c"],["Bridge","b"],["Chorus","c"]],
+  "VCPC (with pre-chorus)": [["Verse","v"],["Pre","p"],["Chorus","c"],["Verse","v"],["Pre","p"],["Chorus","c"],["Bridge","b"],["Chorus","c"]],
+  "AABA": [["A","v"],["A","v"],["B","b"],["A","v"]],
+  "Strophic": [["Verse","v"],["Verse","v"],["Verse","v"],["Verse","v"]],
+  "Through-composed": [["Part I","v"],["Part II","p"],["Part III","b"],["Coda","c"]]
+};
+
+const MOOD_MAP = {
+  "Hope → Despair": "hopeful opening, darkening resolve",
+  "Despair → Hope": "heavy start, lifting release",
+  "Anger → Acceptance": "sharp, cooling into calm",
+  "Joy → Nostalgia": "bright, turning bittersweet",
+  "Conflict → Resolution": "tense, resolving warm",
+  "Static Intensity": "sustained, unrelenting mood"
+};
+
+/* ============================================================
+   2. FIELD SCHEMA
+   ============================================================ */
+const LYRIC_FIELDS = [
+  { k:"songTitle", l:"Song title", t:"text", ph:"The line people will ask for by name",
+    tip:"The title is usually the hook. In most charting songs it appears in the chorus, often on the strongest melodic moment." },
+  { k:"theme", t:"text", l:"Central idea", ph:"One sentence — what is this song about?",
+    tip:"If you can't say it in a sentence, listeners won't reconstruct it in three minutes." },
+  { k:"arc", l:"Emotional arc", t:"select", opts:["Hope → Despair","Despair → Hope","Anger → Acceptance","Joy → Nostalgia","Conflict → Resolution","Static Intensity"],
+    tip:"Movement between states is easier to follow than a single sustained feeling — though static intensity works when the groove carries it." },
+  { k:"pov", l:"Point of view", t:"select", opts:["First Person","Second Person","Third Person","Shifting"],
+    tip:"First- and second-person pronouns dominate popular lyrics; they close the distance between singer and listener." },
+  { k:"structure", l:"Lyrical structure", t:"select", opts:["VCVCBC","VCPC (with pre-chorus)","AABA","Strophic","Through-composed"],
+    tip:"Familiar forms free attention for the words. Unusual forms need a stronger reason to exist." },
+  { k:"rhyme", l:"Rhyme scheme", t:"select", opts:["AABB","ABAB","ABCB","AAAA","Mixed / free"],
+    tip:"Consistency sets an expectation; breaking it deliberately marks a moment. Breaking it accidentally just reads as loose." },
+  { k:"imagery", l:"Key imagery / metaphor", t:"textarea", wide:true, ph:"Objects, places, weather, body, light — things you can point at",
+    tip:"Concrete images out-perform stated feelings. 'Set fire to the rain' does work that 'I feel sad' can't." },
+  { k:"voice", l:"Vocal identity", t:"select", opts:["Confessional / intimate","Powerful / belting","Conversational / rap","Ethereal / dreamy","Gritty / raw","Smooth / R&B"],
+    tip:"Delivery is part of the lyric. The same line reads differently whispered and belted." },
+  { k:"bridge", l:"Bridge — new perspective", t:"textarea", wide:true, ph:"What does the bridge know that the verses didn't?",
+    tip:"A bridge that only restates the chorus wastes the one moment the listener expects something new." },
+  { k:"keyLines", l:"Key lines", t:"textarea", wide:true, ph:"Your strongest lines, one per line",
+    tip:"Front-load these. If the best line arrives at 2:40, most listeners never hear it." },
+  { k:"rhymeBank", l:"Rhyme bank", t:"textarea", wide:true, ph:"Working rhymes, near-rhymes, sounds you like",
+    tip:"Near-rhyme keeps a lyric from sounding forced when a perfect rhyme would bend the meaning." },
+  { k:"lyrics", l:"Lyric draft", t:"textarea", wide:true, tall:true, ph:"[Verse 1]\n…\n\n[Chorus]\n…",
+    tip:"Section tags in square brackets carry over cleanly into both Suno and Udio." }
+];
+
+const STYLE_FIELDS = [
+  { k:"key", l:"Key", t:"select", opts:KEYS, tip:"Pick for the singer first. Mode carries emotional convention in Western pop, but it's convention — not a universal." },
+  { k:"bpm", l:"Tempo (BPM)", t:"range", min:40, max:200, step:1, def:112, unit:" BPM", ends:["Slow","Fast"],
+    tip:"Tempo sets the body's response before any lyric registers. Check the BPM chart in the toolkit for genre norms." },
+  { k:"meter", l:"Time signature", t:"select", opts:["4/4","3/4","6/8","12/8","5/4","7/4"],
+    tip:"4/4 is the default for a reason — anything else asks listeners to work, and should pay them back for it." },
+  { k:"prog1", l:"Primary progression", t:"select", opts:PROGRESSIONS.map(p => p[0]).concat(["Custom"]),
+    tip:"Progressions are shared property. What distinguishes a song is voicing, rhythm and melody over the loop." },
+  { k:"prog2", l:"Secondary progression", t:"select", opts:PROGRESSIONS.map(p => p[0]).concat(["Modulate to IV","Relative minor","Custom","None"]),
+    tip:"A contrasting loop under the bridge or pre-chorus is a cheap, reliable source of lift." },
+  { k:"genre", l:"Genre", t:"multi", opts:["Pop","Rock","Hip-Hop","R&B","Country","Folk","Jazz","EDM","Metal","Latin","Indie","Alternative"],
+    tip:"Two or three tags describe a lane. Six describe nothing." },
+  { k:"melody", l:"Melodic character", t:"select", opts:["Stepwise","Leaping","Mixed","Pentatonic","Chromatic"],
+    tip:"Stepwise melodies are easier to sing back; a single well-placed leap is what people remember." },
+  { k:"range", l:"Vocal range", t:"select", opts:["Narrow","Medium","Wide","Extreme"],
+    tip:"Wide ranges impress; narrow ranges get sung in cars. Choose which matters for this song." },
+  { k:"production", l:"Production style", t:"select", opts:["Sparse / intimate","Standard band","Orchestral","Electronic / dance","Lo-fi","Polished / commercial","Experimental"],
+    tip:"Arrangement density sets the emotional register as much as the chords do." },
+  { k:"dynamics", l:"Dynamics arc", t:"select", opts:["Build to climax","Dynamic swells","Static intensity","Gradual decay","Wave pattern"],
+    tip:"Tension and release is the engine. Chills cluster at contrast points — an entry, a drop-out, a sudden widening." },
+  { k:"instruments", l:"Instrumentation", t:"multi", opts:["Acoustic guitar","Electric guitar","Bass","Piano","Synth","Drums","Strings","Brass","Woodwinds","Electronic beats","Samples","Choir"],
+    tip:"Name what plays the hook, not just what's present in the session." },
+  { k:"effects", l:"Production effects", t:"multi", opts:["Reverb","Delay","Compression","Distortion","Chorus","Flanger","Phaser","Auto-tune","Vocal layering","Gated reverb"],
+    tip:"Effects are part of the fingerprint — a recognisable treatment can identify a record in two seconds." },
+  { k:"refs", l:"Reference tracks", t:"textarea", wide:true, ph:"Artist — Title, and what you want from it",
+    tip:"Name the specific quality you're borrowing. 'The drum sound' is useful; 'the vibe' isn't." },
+
+  { k:"microtiming", l:"Microtiming", t:"select", opts:["Quantized","Performer-derived","Exaggerated","Swing"],
+    tip:"Grid-tight and human-played grooves both rate well. Exaggerated timing deviations usually rate worse than either." },
+  { k:"syncopation", l:"Syncopation", t:"select", opts:["Low","Medium","High"],
+    tip:"Medium syncopation often maximises the urge to move, but the effect is genre-dependent and a preregistered replication found none for some pop patterns." },
+  { k:"lowEnd", l:"Low-end emphasis", t:"toggle", tip:"Very low frequency energy can increase movement even when barely audible. Keep levels safe and check on real speakers." },
+  { k:"repetition", l:"Repetition ↔ variation", t:"range", min:0, max:100, step:1, def:50, unit:"% varied", ends:["Literal","Varied"],
+    tip:"Repetition builds memory; variation delays satiation. Records that stay listenable tend to repeat the motif and change something small each time." },
+  { k:"expression", l:"Performance expression", t:"select", opts:["Mechanical","Expressive","Random jitter"],
+    tip:"Structured expressive timing raises engagement. Random jitter is not expression — listeners hear it as error." },
+  { k:"hookEntry", l:"Hook enters at", t:"select", opts:["0–15s","15–30s","30–60s","60s+"],
+    tip:"Skip decisions happen early. The most compelling material should arrive before a listener has decided." },
+  { k:"hookTypes", l:"Hook types", t:"multi", opts:["Vocal","Instrumental / riff","Production / sonic","Rhythmic","Lyrical phrase"],
+    tip:"Records with several independent hooks give a listener more than one way in." },
+  { k:"signature", l:"Signature element", t:"textarea", wide:true, ph:"The one unexpected thing — a detuned pad, a room mic, a dropped beat",
+    tip:"Optimal distinctiveness: familiar enough to place, odd enough to notice. One clear anomaly beats five vague ones." },
+  { k:"participatory", l:"Participatory slots", t:"multi", opts:["Call &amp; response","Danceable chorus","Sing-along hook","Clap / stomp section"],
+    tip:"Songs people can join in on get passed along more. Leave a gap for the audience." }
+];
+
+const META_FIELDS = [
+  { k:"artist", l:"Artist / writer", t:"text", ph:"Who's making this" },
+  { k:"date", l:"Date", t:"date" },
+  { k:"status", l:"Status", t:"select", opts:["Idea","Demo","Production","Mixed","Mastered"] },
+  { k:"duration", l:"Target length", t:"select", opts:["2:00","2:30","3:00","3:30","4:00","4:30+"] }
+];
+
+/* ============================================================
+   3. STATE
+   ============================================================ */
+const STORE_KEY = "studio-assistant:project:v1";
+let data, engine = "suno", includeLyrics = false, memoryStore = {};
+
+function blank() {
+  const d = { meta:{ title:"", artist:"", date:new Date().toISOString().slice(0,10), status:"Idea", duration:"3:00", notes:"" },
+              lyrics:{}, style:{}, checks:{ lyric:{}, prod:{} } };
+  LYRIC_FIELDS.forEach(f => d.lyrics[f.k] = f.t === "multi" ? [] : (f.def != null ? f.def : ""));
+  STYLE_FIELDS.forEach(f => d.style[f.k]  = f.t === "multi" ? [] : f.t === "toggle" ? false : (f.def != null ? f.def : ""));
+  return d;
+}
+data = blank();
+
+/* ---- storage adapter: Claude artifact storage → localStorage → memory ---- */
+const store = {
+  async set(k, v) {
+    if (window.storage && window.storage.set) { try { await window.storage.set(k, v); return true; } catch (e) {} }
+    try { window.localStorage.setItem(k, v); return true; } catch (e) {}
+    memoryStore[k] = v; return true;
+  },
+  async get(k) {
+    if (window.storage && window.storage.get) { try { const r = await window.storage.get(k); if (r && r.value) return r.value; } catch (e) {} }
+    try { const v = window.localStorage.getItem(k); if (v) return v; } catch (e) {}
+    return memoryStore[k] || null;
+  },
+  async del(k) {
+    if (window.storage && window.storage.delete) { try { await window.storage.delete(k); } catch (e) {} }
+    try { window.localStorage.removeItem(k); } catch (e) {}
+    delete memoryStore[k];
+  }
+};
+
+/* ============================================================
+   4. FIELD RENDERING
+   ============================================================ */
+function tipHTML(tip) {
+  if (!tip) return "";
+  return '<span class="tip" tabindex="0"><span class="q">?</span><span class="bubble">' + tip + "</span></span>";
+}
+
+function controlHTML(f, group, val) {
+  const attrs = 'data-g="' + group + '" data-k="' + f.k + '"';
+  switch (f.t) {
+    case "textarea":
+      return '<textarea ' + attrs + (f.tall ? ' class="tall"' : "") + ' placeholder="' + esc(f.ph || "") + '">' + esc(val) + "</textarea>";
+    case "select":
+      return "<select " + attrs + '><option value="">—</option>' +
+        f.opts.map(o => '<option value="' + esc(o) + '"' + (val === o ? " selected" : "") + ">" + o + "</option>").join("") + "</select>";
+    case "multi": {
+      const arr = Array.isArray(val) ? val : [];
+      return '<div class="chips' + (group === "style" ? " gold" : "") + '" ' + attrs + ' role="group">' +
+        f.opts.map(o => '<button type="button" class="chip" data-val="' + esc(o) + '" aria-pressed="' + (arr.indexOf(o) > -1) + '">' + o + "</button>").join("") + "</div>";
+    }
+    case "toggle":
+      return '<label class="sw"><input type="checkbox" ' + attrs + (val ? " checked" : "") + '><span class="track"></span><span class="t">' + (val ? "On" : "Off") + "</span></label>";
+    case "range": {
+      const v = val === "" || val == null ? f.def : val;
+      return '<div class="rangewrap"><input type="range" ' + attrs + ' min="' + f.min + '" max="' + f.max + '" step="' + f.step + '" value="' + v + '">' +
+             '<span class="rangeval" data-out="' + f.k + '">' + v + (f.unit || "") + "</span></div>" +
+             (f.ends ? '<div class="rangeends"><span>' + f.ends[0] + "</span><span>" + f.ends[1] + "</span></div>" : "");
+    }
+    case "date":
+      return '<input type="date" ' + attrs + ' value="' + esc(val) + '">';
+    default:
+      return '<input type="text" ' + attrs + ' value="' + esc(val) + '" placeholder="' + esc(f.ph || "") + '">';
+  }
+}
+
+function renderFields(list, group, mount) {
+  mount.innerHTML = list.map(f => {
+    const val = data[group][f.k];
+    return '<div class="f' + (f.wide || f.t === "multi" ? " wide" : "") + '">' +
+      '<span class="lbl">' + f.l + tipHTML(f.tip) + "</span>" +
+      controlHTML(f, group, val) + "</div>";
+  }).join("");
+}
+
+function renderMeta() {
+  $("#metaBar").innerHTML = META_FIELDS.map(f =>
+    '<div class="card"><div class="body" style="padding:12px 14px">' +
+    '<span class="lbl" style="display:flex;gap:6px;font-size:10.5px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px">' + f.l + "</span>" +
+    controlHTML(f, "meta", data.meta[f.k]) + "</div></div>"
+  ).join("");
+}
+
+/* ============================================================
+   5. EVIDENCE CRITERIA
+   ============================================================ */
+const SENSORY = /\b(red|blue|green|gold|white|black|light|dark|shadow|glow|neon|smoke|rain|snow|sun|cold|warm|hot|burn|ice|skin|hands|mouth|breath|whisper|scream|echo|silence|hum|ring|taste|sweet|bitter|salt|smell|perfume|gasoline|dust|glass|street|window|door|car|phone|bed|sheets|kitchen|floor|rust|wine|smoke)\b/;
+const ABSTRACT = /\b(love|hope|pain|sad|sadness|happy|happiness|feeling|feelings|emotion|soul|heart|forever|destiny|freedom|truth|beauty|dream|dreams)\b/g;
+const RELATIONAL = /\b(you|us|we|together|apart|leave|leaving|stay|miss|love|friend|mother|father|home|him|her|goodbye|call|hold)\b/;
+
+function words(s) { return lc(s).split(/[^a-z']+/).filter(Boolean); }
+
+const CRITERIA = [
+  { g:"Lyrics", n:"Title lands in the chorus", w:"In most charting songs the title is sung in the chorus — it's how people ask for the record.",
+    test(d) {
+      const t = words(d.lyrics.songTitle);
+      if (!t.length) return false;
+      const body = lc(d.lyrics.lyrics + " " + d.lyrics.keyLines);
+      const hits = t.filter(w => body.indexOf(w) > -1).length;
+      return hits / t.length >= 0.6;
+    } },
+  { g:"Lyrics", n:"Concrete images carry the feeling", w:"Named objects and places outperform stated emotions; abstraction gives the listener nothing to see.",
+    test(d) {
+      const src = d.lyrics.imagery + " " + d.lyrics.keyLines;
+      const ws = words(src);
+      if (ws.length < 4) return false;
+      const abs = (lc(src).match(ABSTRACT) || []).length;
+      return abs / ws.length < 0.5;
+    } },
+  { g:"Lyrics", n:"Sensory detail is present", w:"Sight, sound, touch, taste or smell — sensory language makes a lyric easier to picture and recall.",
+    test(d) { return SENSORY.test(lc(d.lyrics.imagery + " " + d.lyrics.keyLines + " " + d.lyrics.lyrics)); } },
+  { g:"Lyrics", n:"Written to a person, not about a mood", w:"First- and second-person address and relationship themes dominate popular lyrics — they close the distance.",
+    test(d) {
+      const pov = d.lyrics.pov;
+      return pov === "First Person" || pov === "Second Person" || pov === "Shifting" ||
+             RELATIONAL.test(lc(d.lyrics.theme + " " + d.lyrics.lyrics));
+    } },
+  { g:"Lyrics", n:"Emotional arc is chosen", w:"A stated movement between states gives the arrangement something to follow.",
+    test(d) { return !!d.lyrics.arc; } },
+  { g:"Lyrics", n:"Bridge offers a new perspective", w:"The bridge is the one place a listener expects new information. Restating the chorus wastes it.",
+    test(d) { return words(d.lyrics.bridge).length >= 4; } },
+
+  { g:"Production", n:"Hook arrives in the first 30 seconds", w:"Skip decisions happen early; front-loaded hooks get a song past them.",
+    test(d) { return d.style.hookEntry === "0–15s" || d.style.hookEntry === "15–30s"; } },
+  { g:"Production", n:"More than one hook", w:"Vocal, instrumental and production hooks give different listeners different ways in.",
+    test(d) { return (d.style.hookTypes || []).length >= 2; } },
+  { g:"Production", n:"Signature element defined", w:"Optimal distinctiveness: recognisable in seconds, with one element that's unexpected but still interpretable.",
+    test(d) { return words(d.style.signature).length >= 3; } },
+  { g:"Production", n:"Dynamic tension and release", w:"Chills and engagement cluster around contrast — entries, drop-outs, sudden widening.",
+    test(d) { return !!d.style.dynamics && d.style.dynamics !== "Static intensity"; } },
+  { g:"Production", n:"Repetition with variation", w:"Pure repetition satiates; pure variation never sticks. The balance sits between the extremes.",
+    test(d) { const v = Number(d.style.repetition || 0); return v >= 20 && v <= 80; } },
+  { g:"Production", n:"Something to join in on", w:"Participatory moments — call and response, a sing-along hook — travel further socially.",
+    test(d) { return (d.style.participatory || []).length >= 1; } }
+];
+
+function evaluate() { return CRITERIA.map(c => ({ c, met: !!c.test(data) })); }
+
+function renderMeter() {
+  const res = evaluate();
+  const met = res.filter(r => r.met).length;
+  const pct = met / res.length;
+  const meter = $("#meter");
+  meter.dataset.level = pct > 0.75 ? "high" : pct >= 0.5 ? "mid" : "low";
+  $("#meterScore").textContent = met + "/" + res.length;
+
+  $("#meterSegs").innerHTML = res.map((r, i) =>
+    '<div class="seg' + (r.met ? " on" : "") + '" style="height:' + (10 + i * 1.05) + 'px"></div>').join("");
+
+  const tick = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg>';
+  const dash = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 12h14"/></svg>';
+  $("#critList").innerHTML = res.map(r =>
+    '<div class="crit ' + (r.met ? "met" : "unmet") + '">' + (r.met ? tick : dash) +
+    '<div><p class="n">' + r.c.n + ' <span style="color:#5f5f72;font-weight:400">· ' + r.c.g + '</span></p><p class="w">' + r.c.w + "</p></div></div>").join("");
+  return res;
+}
+
+/* ============================================================
+   6. STRUCTURE STRIP
+   ============================================================ */
+function renderStruct() {
+  const blocks = STRUCT_MAP[data.lyrics.structure] || [];
+  const host = $("#structViz");
+  if (!blocks.length) { host.innerHTML = '<span class="blk">Pick a lyrical structure to map the sections</span>'; return; }
+  host.innerHTML = blocks.map(b => '<span class="blk ' + b[1] + '">' + b[0] + "</span>").join("");
+}
+
+/* ============================================================
+   7. PROMPT GENERATION
+   ============================================================ */
+function joinList(a) { return (a || []).join(", "); }
+
+function productionNotes(res) {
+  const s = data.style, notes = [];
+  if (s.hookEntry) notes.push("hook enters " + s.hookEntry.toLowerCase());
+  if ((s.hookTypes || []).length) notes.push("hooks: " + joinList(s.hookTypes).toLowerCase());
+  if (s.syncopation) notes.push(s.syncopation.toLowerCase() + " syncopation");
+  if (s.microtiming) notes.push(s.microtiming.toLowerCase() + " timing feel");
+  if (s.expression && s.expression !== "Random jitter") notes.push(s.expression.toLowerCase() + " performance");
+  const rep = Number(s.repetition || 0);
+  if (rep >= 20 && rep <= 80) notes.push("repetition with variation");
+  else if (rep < 20) notes.push("strict motif repetition");
+  else notes.push("heavily varied motifs");
+  if (s.lowEnd) notes.push("weighted low end at a safe level");
+  if (s.dynamics) notes.push(s.dynamics.toLowerCase());
+  if ((s.participatory || []).length) notes.push(joinList(s.participatory).toLowerCase().replace(/&amp;/g, "&"));
+  notes.push("vocal forward in the mix");
+  return notes;
+}
+
+function lyricBlock() {
+  const l = (data.lyrics.lyrics || "").trim();
+  if (includeLyrics && l) return l;
+  const keys = (data.lyrics.keyLines || "").trim();
+  if (keys) return keys.split("\n").slice(0, 4).join(" / ");
+  return data.lyrics.theme || "(write lyrics separately)";
+}
+
+function moodString() {
+  const bits = [];
+  if (data.lyrics.arc) bits.push(MOOD_MAP[data.lyrics.arc] || data.lyrics.arc);
+  if (data.lyrics.voice) bits.push(data.lyrics.voice.toLowerCase() + " vocal");
+  return bits.join(", ");
+}
+
+function buildSuno(res) {
+  const l = data.lyrics, s = data.style, out = [];
+  const add = (k, v) => { if (v) out.push("[" + k + ": " + v + "]"); };
+  add("Genre", joinList(s.genre));
+  add("Style", [s.voice, s.production].filter(Boolean).join(", "));
+  add("Instruments", joinList(s.instruments));
+  add("Mood", moodString());
+  add("Tempo", s.bpm ? s.bpm + " BPM" : "");
+  add("Key", s.key);
+  add("Time", s.meter);
+  add("Chords", [s.prog1, s.prog2 && s.prog2 !== "None" ? "→ " + s.prog2 : ""].filter(Boolean).join(" "));
+  const st = l.structure ? l.structure + (STRUCT_MAP[l.structure] ? " (" + STRUCT_MAP[l.structure].map(b => b[0]).join("–") + ")" : "") : "";
+  add("Structure", st);
+  add("Melody", [s.melody, s.range ? s.range.toLowerCase() + " range" : ""].filter(Boolean).join(", "));
+  add("Effects", joinList(s.effects));
+  add("Duration", data.meta.duration);
+  add("Reference", (s.refs || "").replace(/\n+/g, "; ").trim());
+  add("Signature", (s.signature || "").replace(/\n+/g, " ").trim());
+  add("Production Notes", productionNotes(res).join(", "));
+  const body = lyricBlock();
+  out.push("[Lyrics]");
+  out.push(body);
+  return out.join("\n");
+}
+
+function buildUdio(res) {
+  const l = data.lyrics, s = data.style, rows = [];
+  const add = (k, v) => { if (v) rows.push(k + ": " + v); };
+  add("Genre", joinList(s.genre));
+  add("Vibe", moodString());
+  add("Tempo", (s.bpm ? s.bpm + " BPM" : "") + (s.meter ? ", " + s.meter : ""));
+  add("Key", s.key);
+  add("Harmony", [s.prog1, s.prog2 && s.prog2 !== "None" ? "then " + s.prog2 : ""].filter(Boolean).join(", "));
+  add("Instrumentation", joinList(s.instruments));
+  add("Vocals", [s.voice, s.range ? s.range.toLowerCase() + " range" : "", s.melody ? s.melody.toLowerCase() + " melody" : ""].filter(Boolean).join(", "));
+  add("Production", [s.production, joinList(s.effects)].filter(Boolean).join(", "));
+  add("Arrangement", (l.structure ? l.structure + " · " : "") + productionNotes(res).join(", "));
+  add("Signature", (s.signature || "").replace(/\n+/g, " ").trim());
+  add("Reference", (s.refs || "").replace(/\n+/g, "; ").trim());
+  add("Avoid", "over-compressed master, buried vocal" + (s.expression === "Random jitter" ? "" : ", mechanical timing"));
+  rows.push("");
+  rows.push("Lyrics:");
+  rows.push(lyricBlock());
+  return rows.join("\n");
+}
+
+function renderPrompt(res) {
+  const text = engine === "suno" ? buildSuno(res) : buildUdio(res);
+  const html = engine === "suno"
+    ? esc(text).replace(/^(\[[^\]:\n]+:)/gm, '<span class="k">$1</span>')
+    : esc(text).replace(/^([A-Z][A-Za-z ]{1,18}:)/gm, '<span class="k">$1</span>');
+  $("#promptOut").innerHTML = html;
+  $("#promptMeta").textContent = text.length + " characters · " + (engine === "suno" ? "Suno AI v5.5" : "Udio 1.5");
+  return text;
+}
+
+/* ============================================================
+   8. TOOLKIT
+   ============================================================ */
+function kit(title, inner, open) {
+  return '<div class="kit' + (open ? "" : " collapsed") + '"><h3 data-kit>' + title +
+    '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></h3><div>' + inner + "</div></div>";
+}
+
+function checklistHTML(items, group) {
+  return items.map((t, i) =>
+    '<label class="chk"><input type="checkbox" data-check="' + group + '" data-i="' + i + '"' + (data.checks[group][i] ? " checked" : "") +
+    '><span class="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round"><path d="M20 6L9 17l-5-5"/></svg></span><span>' + t + "</span></label>").join("");
+}
+
+function renderToolkit() {
+  const bpm = '<table class="ref"><tr><th>Genre</th><th>Typical BPM</th></tr>' +
+    BPM_CHART.map(r => "<tr><td>" + r[0] + '</td><td class="mono">' + r[1] + "</td></tr>").join("") + "</table>";
+
+  const prog = '<table class="ref"><tr><th>Progression</th><th>What it tends to do</th></tr>' +
+    PROGRESSIONS.map(p => '<tr><td class="mono">' + p[0] + '</td><td class="dim">' + p[1] + "</td></tr>").join("") + "</table>";
+
+  const keys = '<table class="ref"><tr><th>Key</th><th>Conventional reading</th></tr>' +
+    KEY_EMOTION.map(k => '<tr><td class="mono">' + k[0] + '</td><td class="dim">' + k[1] + "</td></tr>").join("") + "</table>" +
+    '<p class="hint">These associations are conventions of Western popular music, reinforced by repertoire and instrument design — not properties of the pitches themselves.</p>';
+
+  $("#drawerBody").innerHTML =
+    kit("Lyrics checklist", checklistHTML(LYRIC_CHECKS, "lyric"), true) +
+    kit("Production checklist", checklistHTML(PROD_CHECKS, "prod"), true) +
+    kit("Tempo by genre", bpm, false) +
+    kit("Progression library", prog, false) +
+    kit("Key and feeling", keys, false) +
+    kit("Suggest a key", '<p class="hint" style="margin-top:0">Uses your vocal range and first genre tag to name three keys worth trying.</p>' +
+        '<button class="btn primary" id="btnSuggestKey">Suggest keys</button><div id="keyOut" style="margin-top:10px"></div>', false);
+}
+
+function suggestKeys() {
+  const r = data.style.range, g = (data.style.genre || [])[0] || "Pop";
+  const minorish = /Metal|Alternative|Indie|Hip-Hop/.test(g) || /Minor/.test(data.style.key);
+  let pool;
+  if (r === "Narrow") pool = minorish ? ["A Minor","E Minor","D Minor"] : ["F Major","C Major","G Major"];
+  else if (r === "Wide" || r === "Extreme") pool = minorish ? ["F# Minor","B Minor","C# Minor"] : ["D Major","E Major","A Major"];
+  else pool = minorish ? ["E Minor","B Minor","A Minor"] : ["G Major","D Major","Bb Major"];
+  $("#keyOut").innerHTML = '<div class="chips">' + pool.map(k => '<button type="button" class="chip" data-setkey="' + k + '">' + k + "</button>").join("") + "</div>" +
+    '<p class="hint">Guitar-friendly keys for band arrangements, flat keys for horns and soul. Move it until the chorus sits at the top of the singer\'s comfortable range.</p>';
+}
+
+/* ============================================================
+   9. UPDATE PIPELINE
+   ============================================================ */
+let promptText = "";
+function update() {
+  const res = renderMeter();
+  renderStruct();
+  promptText = renderPrompt(res);
+  const warn = $("#lfWarn");
+  warn.innerHTML = data.style.lowEnd
+    ? '<div class="warnbox">Low-end emphasis is on. Sub energy adds physical pull, but it stacks up fast on club systems — check the master on full-range monitors and keep sustained sub levels conservative.</div>'
+    : "";
+  scheduleSave();
+}
+const scheduleSave = debounce(() => saveProject(true), 1500);
+
+/* ============================================================
+   10. SAVE / LOAD / IMPORT / EXPORT
+   ============================================================ */
+async function saveProject(silent) {
+  await store.set(STORE_KEY, JSON.stringify(data));
+  const t = new Date();
+  $("#savedAt").textContent = "Saved " + t.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  if (!silent) toast("Project saved");
+}
+
+function hydrate() {
+  $("#projTitle").value = data.meta.title || "";
+  renderMeta();
+  renderFields(LYRIC_FIELDS, "lyrics", $("#lyricFields"));
+  renderFields(STYLE_FIELDS, "style", $("#styleFields"));
+  const notes = $('textarea[data-g="meta"][data-k="notes"]');
+  if (notes) notes.value = data.meta.notes || "";
+  renderToolkit();
+  update();
+}
+
+async function loadProject() {
+  const raw = await store.get(STORE_KEY);
+  if (!raw) { hydrate(); return; }
+  try {
+    const parsed = JSON.parse(raw);
+    data = merge(blank(), parsed);
+    hydrate();
+    $("#savedAt").textContent = "Restored";
+  } catch (e) { hydrate(); }
+}
+
+function merge(base, incoming) {
+  if (!incoming || typeof incoming !== "object") return base;
+  ["meta","lyrics","style"].forEach(g => { if (incoming[g]) Object.keys(base[g]).forEach(k => { if (incoming[g][k] !== undefined) base[g][k] = incoming[g][k]; }); });
+  if (incoming.checks) { base.checks.lyric = incoming.checks.lyric || {}; base.checks.prod = incoming.checks.prod || {}; }
+  return base;
+}
+
+function download(name, text, type) {
+  const blob = new Blob([text], { type: type || "text/plain" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 400);
+}
+
+function slug() { return (data.meta.title || "untitled-song").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "untitled-song"; }
+
+/* ============================================================
+   11. EVENTS
+   ============================================================ */
+document.addEventListener("input", e => {
+  const el = e.target;
+  const g = el.dataset.g, k = el.dataset.k;
+  if (!g || !k) return;
+  if (el.type === "checkbox") {
+    data[g][k] = el.checked;
+    const t = el.parentElement.querySelector(".t");
+    if (t) t.textContent = el.checked ? "On" : "Off";
+  } else {
+    data[g][k] = el.type === "range" ? Number(el.value) : el.value;
+    if (el.type === "range") {
+      const f = (g === "style" ? STYLE_FIELDS : LYRIC_FIELDS).find(x => x.k === k);
+      const out = document.querySelector('[data-out="' + k + '"]');
+      if (out) out.textContent = el.value + (f && f.unit ? f.unit : "");
+    }
+  }
+  update();
+});
+document.addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset.check !== undefined && el.dataset.check !== null && el.dataset.check !== "") {
+    data.checks[el.dataset.check][el.dataset.i] = el.checked;
+    scheduleSave();
+  }
+});
+
+document.addEventListener("click", e => {
+  /* multi-select chips */
+  const chip = e.target.closest(".chip[data-val]");
+  if (chip) {
+    const box = chip.closest(".chips");
+    const g = box.dataset.g, k = box.dataset.k;
+    const val = chip.dataset.val;
+    const arr = data[g][k] = data[g][k] || [];
+    const i = arr.indexOf(val);
+    if (i > -1) arr.splice(i, 1); else arr.push(val);
+    chip.setAttribute("aria-pressed", i === -1);
+    update();
+    return;
+  }
+  /* suggested key */
+  const sk = e.target.closest("[data-setkey]");
+  if (sk) {
+    data.style.key = sk.dataset.setkey;
+    const sel = document.querySelector('select[data-g="style"][data-k="key"]');
+    if (sel) sel.value = data.style.key;
+    update();
+    toast("Key set to " + data.style.key);
+    return;
+  }
+  /* card collapse */
+  const head = e.target.closest("[data-toggle]");
+  if (head) { head.parentElement.classList.toggle("collapsed"); return; }
+  /* toolkit section collapse */
+  const kh = e.target.closest("[data-kit]");
+  if (kh) { kh.parentElement.classList.toggle("collapsed"); return; }
+  /* engine tabs */
+  const tab = e.target.closest(".tab[data-engine]");
+  if (tab) {
+    engine = tab.dataset.engine;
+    $$(".tab[data-engine]").forEach(t => t.setAttribute("aria-selected", t === tab));
+    update();
+  }
+});
+
+$("#incLyrics").addEventListener("change", e => { includeLyrics = e.target.checked; update(); });
+
+$("#btnCopy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(promptText); toast("Prompt copied"); }
+  catch (err) {
+    const ta = document.createElement("textarea");
+    ta.value = promptText; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("Prompt copied"); }
+    catch (e2) { toast("Copy blocked — select the text and copy manually", "warn"); }
+    ta.remove();
+  }
+});
+$("#btnTxt").addEventListener("click", () => { download(slug() + "-" + engine + "-prompt.txt", promptText); toast("Prompt downloaded"); });
+$("#btnSave").addEventListener("click", () => saveProject(false));
+$("#btnExport").addEventListener("click", () => { download(slug() + ".json", JSON.stringify(data, null, 2), "application/json"); toast("Project exported"); });
+$("#btnImport").addEventListener("click", () => $("#fileIn").click());
+$("#fileIn").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const fr = new FileReader();
+  fr.onload = () => {
+    try { data = merge(blank(), JSON.parse(fr.result)); hydrate(); saveProject(true); toast("Project imported"); }
+    catch (err) { toast("That file isn't a Studio Assistant project", "warn"); }
+  };
+  fr.readAsText(file);
+  e.target.value = "";
+});
+$("#btnReset").addEventListener("click", async () => {
+  if (!confirm("Clear this project? Anything unexported is gone.")) return;
+  data = blank();
+  await store.del(STORE_KEY);
+  hydrate();
+  $("#savedAt").textContent = "Cleared";
+  toast("Project cleared");
+});
+
+/* drawer */
+const openDrawer = v => { $("#drawer").classList.toggle("open", v); $("#scrim").classList.toggle("open", v); };
+$("#btnToolkit").addEventListener("click", () => openDrawer(true));
+$("#btnCloseDrawer").addEventListener("click", () => openDrawer(false));
+$("#scrim").addEventListener("click", () => openDrawer(false));
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") openDrawer(false);
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") { e.preventDefault(); saveProject(false); }
+});
+document.addEventListener("click", e => { if (e.target.id === "btnSuggestKey") suggestKeys(); });
+
+/* auto-save every 30 seconds */
+setInterval(() => saveProject(true), 30000);
+window.addEventListener("beforeunload", () => { try { store.set(STORE_KEY, JSON.stringify(data)); } catch (e) {} });
+
+/* ============================================================
+   12. PWA: SERVICE WORKER + INSTALL
+   ============================================================ */
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+
+const A2HS_KEY = "studio-assistant:a2hs-dismissed";
+const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) ||
+              (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let deferredInstall = null;
+
+const shareGlyph = '<svg class="shareglyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 16V3"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+
+async function maybeOfferInstall(text, showButton) {
+  if (isStandalone) return;
+  if (await store.get(A2HS_KEY)) return;
+  $("#a2hsText").innerHTML = text;
+  $("#a2hsInstall").hidden = !showButton;
+  $("#a2hs").classList.add("show");
+}
+
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredInstall = e;
+  maybeOfferInstall("Install it and your projects open in one tap, online or off.", true);
+});
+
+$("#a2hsInstall").addEventListener("click", async () => {
+  if (!deferredInstall) return;
+  deferredInstall.prompt();
+  await deferredInstall.userChoice;
+  deferredInstall = null;
+  $("#a2hs").classList.remove("show");
+});
+
+$("#a2hsClose").addEventListener("click", async () => {
+  $("#a2hs").classList.remove("show");
+  await store.set(A2HS_KEY, "1");
+});
+
+if (isIOS && !isStandalone) {
+  setTimeout(() => maybeOfferInstall(
+    'Tap Share ' + shareGlyph + ' in Safari, then <b style="display:inline;font-size:12.5px">Add to Home Screen</b>. It then runs full screen and works offline.', false), 1400);
+}
+
+/* boot */
+loadProject();
+</script>
+</body>
+</html>
